@@ -89,6 +89,10 @@ git-stackui --tree --all
 # Show the submission plan for a branch and exit
 git-stackui --submit branch-name
 
+# Submit it and rebase the other branches onto the new master. A branch that
+# conflicts is left as it was.
+git-stackui --submit branch-name --apply --keep-going
+
 # Show the plan to fix a diverged branch (converge)
 git-stackui --converge branch-name
 

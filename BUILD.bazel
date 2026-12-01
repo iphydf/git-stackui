@@ -59,7 +59,6 @@ rust_binary(
     name = "git-stackui",
     srcs = ["src/main.rs"],
     edition = "2024",
-    rustc_flags = ["-Clink-arg=-fuse-ld=bfd"],
     tags = ["no-cross"],
     deps = [
         ":git_stackui_lib",
@@ -85,7 +84,6 @@ TEST_SRCS = glob(
         edition = "2024",
         env = {"GIT_STACKUI_GIT_BIN": "$(rootpath @git)"},
         env_inherit = ["PATH"],
-        rustc_flags = ["-Clink-arg=-fuse-ld=bfd"],
         tags = ["no-cross"],
         deps = [
             ":git_stackui_lib",
@@ -120,7 +118,6 @@ rust_test(
         "GIT_STACKUI_GIT_BIN": "$(rootpath @git)",
     },
     env_inherit = ["PATH"],
-    rustc_flags = ["-Clink-arg=-fuse-ld=bfd"],
     tags = ["no-cross"],
     deps = [
         ":git_stackui_lib",

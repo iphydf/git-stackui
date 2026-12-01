@@ -45,9 +45,8 @@ struct Args {
     #[arg(long)]
     apply: bool,
 
-    /// With --sync --apply: leave a branch that conflicts as it was and go on
-    /// with the branches that don't sit on it, instead of stopping in the
-    /// conflict.
+    /// With --apply: leave a branch that conflicts as it was and go on with the
+    /// branches that don't sit on it, instead of stopping in the conflict.
     #[arg(long, requires = "apply")]
     keep_going: bool,
 }
@@ -130,10 +129,16 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let on_conflict = if args.keep_going {
+        git_stackui::OnConflict::Abort
+    } else {
+        git_stackui::OnConflict::Stop
+    };
+
     if let Some(branch_name) = args.submit {
         let plan = git_stackui::build_submit_plan(&args.path, &branch_name)?;
         if args.apply {
-            let results = git_stackui::apply_plan(&args.path, &plan)?;
+            let results = git_stackui::apply_plan_with(&args.path, &plan, on_conflict)?;
             let all_ok = results
                 .iter()
                 .all(|r| matches!(r, git_stackui::OpResult::Ok { .. }));
@@ -161,11 +166,6 @@ async fn main() -> anyhow::Result<()> {
         if args.apply {
             let plan = git_stackui::build_cascade_plan(&args.path, &branch_name)?;
             warn_skipped(&plan.skipped_branches);
-            let on_conflict = if args.keep_going {
-                git_stackui::OnConflict::Abort
-            } else {
-                git_stackui::OnConflict::Stop
-            };
             let results = git_stackui::apply_plan_with(&args.path, &plan, on_conflict)?;
             let all_ok = results
                 .iter()

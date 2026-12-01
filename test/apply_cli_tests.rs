@@ -442,6 +442,68 @@ fn cli_apply_submit_executes_and_exits_zero() {
 }
 
 #[test]
+fn cli_apply_submit_keep_going_leaves_a_conflicting_branch_alone() {
+    let fx = setup_with_remotes();
+    run_git(&fx.path, &["checkout", "-q", &fx.main_branch]);
+    commit_file(&fx.path, "conflict.txt", "v0\n", "Add conflict.txt v0");
+    for remote in ["origin", "upstream"] {
+        run_git(
+            &fx.path,
+            &["push", "-q", remote, &format!("HEAD:{}", fx.main_branch)],
+        );
+    }
+    stack_branch(&fx, "feat", &fx.main_branch, "conflict.txt", "v-feat\n");
+    run_git(&fx.path, &["push", "-q", "origin", "feat"]);
+    run_git(
+        &fx.path,
+        &["branch", "--set-upstream-to=origin/feat", "feat"],
+    );
+    stack_branch(&fx, "other", &fx.main_branch, "conflict.txt", "v-other\n");
+    stack_branch(&fx, "side", &fx.main_branch, "side.txt", "side");
+    let feat_tip = run_git(&fx.path, &["rev-parse", "feat"]);
+    let other_tip = run_git(&fx.path, &["rev-parse", "other"]);
+
+    let out = run_git_stackui(&[
+        "--path",
+        &fx.path,
+        "--apply",
+        "--keep-going",
+        "--submit",
+        "feat",
+    ]);
+
+    assert!(
+        !out.status.success(),
+        "expected non-zero exit for the conflict\nstdout: {}\nstderr: {}",
+        lossy(&out.stdout),
+        lossy(&out.stderr)
+    );
+    let rebase_dir = run_git(&fx.path, &["rev-parse", "--git-path", "rebase-merge"]);
+    assert!(
+        !std::path::Path::new(&fx.path).join(&rebase_dir).exists(),
+        "no rebase may be left in progress\nstdout: {}",
+        lossy(&out.stdout)
+    );
+    assert_eq!(
+        run_git(&fx.path, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "side"
+    );
+    assert_eq!(run_git(&fx.path, &["rev-parse", "other"]), other_tip);
+    assert_eq!(
+        run_git(
+            &fx.path,
+            &["rev-parse", &format!("upstream/{}", fx.main_branch)]
+        ),
+        feat_tip
+    );
+    assert_eq!(
+        run_git(&fx.path, &["merge-base", "side", &fx.main_branch]),
+        feat_tip,
+        "side doesn't conflict, so it must still be rebased"
+    );
+}
+
+#[test]
 fn cli_apply_submit_json_outputs_op_results() {
     let fx = setup_with_remotes();
     setup_submittable_branch(&fx, "feat");
